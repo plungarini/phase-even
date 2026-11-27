@@ -311,7 +311,7 @@ export default function App() {
           <BottomTabBar activeTab={tab} onChange={setTab} />
         </div>
       </div>
-      {tab === 'settings' ? <DebugPanel /> : null}
+      {import.meta.env.DEV && tab === 'settings' ? <DebugPanel /> : null}
     </>
   );
 }

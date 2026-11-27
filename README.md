@@ -33,9 +33,9 @@ If no birth date is set, the glasses display a friendly prompt to configure it i
 | Language     | TypeScript                                        |
 | Build tool   | Vite 8                                            |
 | UI (phone)   | React 19 + Tailwind CSS 4                         |
-| SDK          | `@evenrealities/even_hub_sdk` ^0.0.10             |
-| CLI          | `@evenrealities/evenhub-cli` ^0.1.12              |
-| Simulator    | `@evenrealities/evenhub-simulator` ^0.7.2         |
+| SDK          | `@evenrealities/even_hub_sdk` 0.0.16             |
+| CLI          | `@evenrealities/evenhub-cli` 0.2.0              |
+| Simulator    | `@evenrealities/evenhub-simulator` 0.9.5         |
 | Toolkit      | `even-toolkit` ^1.5.0 (PNG utils, canvas helpers) |
 | Font metrics | `@evenrealities/pretext` ^0.1.4                   |
 | Router       | `react-router` ^7                                 |

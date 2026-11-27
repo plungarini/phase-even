@@ -3,12 +3,11 @@
 	"description": "Phase is an arcane biorhythm reader for Even Realities glasses.",
 	"edition": "202601",
 	"entrypoint": "index.html",
-	"min_app_version": "2.1.1",
-	"min_sdk_version": "0.0.9",
+	"min_sdk_version": "0.0.14",
 	"name": "Phase",
 	"package_id": "com.plungarini.phase",
 	"permissions": [],
 	"supported_languages": ["en"],
 	"tagline": "Read the hidden rhythm of your days.",
-	"version": "0.2.1"
+	"version": "0.3.0"
 }
