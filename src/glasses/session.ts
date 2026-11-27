@@ -1,8 +1,10 @@
-// session.ts — Thin wrapper over the Even SDK bridge.
+// session.ts - Thin wrapper over the Even SDK bridge.
 // Turns a HudRenderState into the right SDK call:
 //   - createStartUpPageContainer on first render
 //   - rebuildPageContainer when the layout key changes (or startup reports "already created")
-//   - textContainerUpgrade for content-only updates.
+//   - textContainerUpgrade for content/brightness-only updates.
+// The layout's contextual menu is passed on every create/rebuild: omitting menuObject
+// on a rebuild would clear it.
 // Module-level state (pageCreated, activeLayoutKey, lastContents) guards the
 // SDK's rule that createStartUpPageContainer may run at most once per app lifetime.
 
@@ -26,6 +28,7 @@ let startupAttempted = false;
 let pageCreated = false;
 let activeLayoutKey: string | null = null;
 let lastContents: Record<string, string> = {};
+let lastColors: Record<string, number | undefined> = {};
 let lastImageHashes: Record<string, number> = {};
 let firstImagePass = true;
 
@@ -37,14 +40,19 @@ function truncate(v: string, max: number): string {
   return v.length <= max ? v : v.slice(0, Math.max(0, max - 1)) + '…';
 }
 
-function instantiate(layout: HudLayoutDescriptor, contents: Record<string, string>) {
+function colorFor(next: HudRenderState, name: string, fallback?: number): number | undefined {
+  return next.textColors?.[name] ?? fallback;
+}
+
+function instantiate(layout: HudLayoutDescriptor, next: HudRenderState) {
   return {
     containerTotalNum: layout.textDescriptors.length + (layout.imageDescriptors?.length ?? 0),
     textObject: layout.textDescriptors.map(
       (d) =>
         new TextContainerProperty({
           ...d,
-          content: truncate(contents[d.containerName] ?? ' ', MAX_CONTENT_CHARS),
+          textColor: colorFor(next, d.containerName, d.textColor),
+          content: truncate(next.textContents[d.containerName] ?? ' ', MAX_CONTENT_CHARS),
         }),
     ),
     imageObject: (layout.imageDescriptors ?? []).map(
@@ -53,7 +61,16 @@ function instantiate(layout: HudLayoutDescriptor, contents: Record<string, strin
           ...d,
         }),
     ),
+    menuObject: layout.menu,
   };
+}
+
+function snapshotColors(next: HudRenderState): Record<string, number | undefined> {
+  const out: Record<string, number | undefined> = {};
+  for (const d of next.layout.textDescriptors) {
+    out[d.containerName] = colorFor(next, d.containerName, d.textColor);
+  }
+  return out;
 }
 
 function hashBytes(bytes: number[]): number {
@@ -69,16 +86,11 @@ export class HudSession {
   constructor(private readonly bridge: EvenAppBridge) {}
 
   async render(next: HudRenderState): Promise<void> {
-    console.log('[HudSession] render start', {
-      layout: next.layout.key,
-      textCount: next.layout.textDescriptors.length,
-      imageCount: next.layout.imageDescriptors?.length ?? 0,
-    });
-    const params = instantiate(next.layout, next.textContents);
+    const params = instantiate(next.layout, next);
 
     if (!startupAttempted) {
       startupAttempted = true;
-      console.log('[HudSession] first startup-page attempt');
+      console.log('[HudSession] first startup-page attempt', next.layout.key);
       let result: StartUpPageCreateResult;
       try {
         result = await this.bridge.createStartUpPageContainer(
@@ -92,12 +104,13 @@ export class HudSession {
         pageCreated = true;
         activeLayoutKey = next.layout.key;
         lastContents = { ...next.textContents };
+        lastColors = snapshotColors(next);
         console.log('[HudSession] startup page created');
         await this.applyImages(next, true);
         return;
       }
       // Fall back to rebuild for any subsequent attempt in this app lifetime.
-      console.warn('[HudSession] createStartUpPageContainer non-success:', result, '— falling back to rebuild');
+      console.warn('[HudSession] createStartUpPageContainer non-success:', result, '- falling back to rebuild');
       await this.rebuild(next, params);
       return;
     }
@@ -126,9 +139,10 @@ export class HudSession {
       pageCreated = true;
       activeLayoutKey = next.layout.key;
       lastContents = { ...next.textContents };
+      lastColors = snapshotColors(next);
       lastImageHashes = {};
       firstImagePass = true;
-      console.log('[HudSession] rebuild complete');
+      console.log('[HudSession] rebuild complete', next.layout.key);
       await this.applyImages(next, true);
     } catch (err) {
       console.error('[HudSession] rebuildPageContainer threw', err);
@@ -138,7 +152,10 @@ export class HudSession {
   private async applyUpgrades(next: HudRenderState): Promise<void> {
     for (const d of next.layout.textDescriptors) {
       const content = next.textContents[d.containerName] ?? '';
-      if (lastContents[d.containerName] === content) continue;
+      const color = colorFor(next, d.containerName, d.textColor);
+      const contentSame = lastContents[d.containerName] === content;
+      const colorSame = lastColors[d.containerName] === color;
+      if (contentSame && colorSame) continue;
       const prevLen = lastContents[d.containerName]?.length ?? 0;
       try {
         const ok = await this.bridge.textContainerUpgrade(
@@ -148,6 +165,8 @@ export class HudSession {
             contentOffset: 0,
             contentLength: Math.max(content.length, prevLen),
             content,
+            // Omitting textColor keeps the current brightness; only send it on change.
+            ...(color !== undefined ? { textColor: color } : {}),
           }),
         );
         if (!ok) {
@@ -155,6 +174,7 @@ export class HudSession {
           continue;
         }
         lastContents[d.containerName] = content;
+        lastColors[d.containerName] = color;
       } catch (err) {
         console.error('[HudSession] textContainerUpgrade threw', err, 'container:', d.containerName);
       }

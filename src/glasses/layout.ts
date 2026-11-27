@@ -1,6 +1,16 @@
-// layout.ts — HUD container layout for Phase.
+// layout.ts - HUD container layouts for Phase.
 // Matches the shared shell proportions from the-void / smokeless:
 // 40px header, 37px body start, 8px border radius.
+//
+// Pages:
+//   EMPTY_LAYOUT - no birth date yet (prompt). No menu: nothing to navigate.
+//   TEXT_LAYOUT  - text-only pages (Week ahead, Critical days). Shared by both so
+//                  switching between them is an in-place text upgrade, not a rebuild.
+//   CHART_LAYOUT - Today page: three cycle rows plus sine-chart images.
+//
+// Every layout sets zOrderIndex on every container (all-or-nothing, unique per page).
+
+import { MenuContainerProperty, MenuItemProperty } from '@evenrealities/even_hub_sdk';
 
 import type { HudLayoutDescriptor } from './types';
 
@@ -13,7 +23,6 @@ export const CONTAINER = {
   header: 'header',
   body: 'body',
   frame: 'frame',
-  emptyBody: 'empty-body',
   physicalRow: 'phys-row',
   emotionalRow: 'emo-row',
   intellectualRow: 'intel-row',
@@ -21,6 +30,25 @@ export const CONTAINER = {
   emotionalChart: 'emo-chart',
   intellectualChart: 'intel-chart',
 } as const;
+
+/** Contextual menu item IDs (non-zero, unique). */
+export const MENU = {
+  today: 1,
+  week: 2,
+  critical: 3,
+  close: 4,
+} as const;
+
+// Verbs/short labels only: menu items are fire-and-forget and cannot show state.
+const PHASE_MENU = new MenuContainerProperty({
+  menuItems: [
+    new MenuItemProperty({ itemName: 'Today', itemID: MENU.today }),
+    new MenuItemProperty({ itemName: 'Week ahead', itemID: MENU.week }),
+    new MenuItemProperty({ itemName: 'Critical days', itemID: MENU.critical }),
+    // The OS does not add a close row on device, so the app provides one.
+    new MenuItemProperty({ itemName: 'Close', itemID: MENU.close }),
+  ],
+});
 
 const HEADER_HEIGHT = 40;
 const BODY_Y = 37;
@@ -41,68 +69,64 @@ const EMOTIONAL_ROW_Y = PHYSICAL_ROW_Y + ROW_HEIGHT + ROW_GAP;
 const INTELLECTUAL_ROW_Y = EMOTIONAL_ROW_Y + ROW_HEIGHT + ROW_GAP;
 const CHART_Y_OFFSET = 8;
 
+/** Header text is chrome: dimmed so the readings dominate. */
+const HEADER_BRIGHTNESS = 2;
+
+const shield = (zOrderIndex: number) => ({
+  containerID: 0,
+  containerName: CONTAINER.shield,
+  xPosition: 0,
+  yPosition: 0,
+  width: HUD_WIDTH,
+  height: HUD_HEIGHT,
+  borderWidth: 0,
+  paddingLength: 0,
+  isEventCapture: 1,
+  zOrderIndex,
+});
+
+const header = (zOrderIndex: number) => ({
+  containerID: 1,
+  containerName: CONTAINER.header,
+  xPosition: 12,
+  yPosition: 0,
+  width: HUD_WIDTH - 24,
+  height: HEADER_HEIGHT,
+  paddingLength: 4,
+  zOrderIndex,
+  textColor: HEADER_BRIGHTNESS,
+});
+
+const textBody = () => ({
+  containerID: 2,
+  containerName: CONTAINER.body,
+  xPosition: 0,
+  yPosition: BODY_Y,
+  width: HUD_WIDTH,
+  height: BODY_HEIGHT,
+  paddingLength: 15,
+  borderWidth: 1,
+  borderColor: 13,
+  borderRadius: HUD_BORDER_RADIUS,
+  isEventCapture: 0,
+  zOrderIndex: 1,
+});
+
 export const EMPTY_LAYOUT: HudLayoutDescriptor = {
-  key: 'phase.empty.v5',
-  textDescriptors: [
-    {
-      containerID: 0,
-      containerName: CONTAINER.shield,
-      xPosition: 0,
-      yPosition: 0,
-      width: HUD_WIDTH,
-      height: HUD_HEIGHT,
-      borderWidth: 0,
-      paddingLength: 0,
-      isEventCapture: 1,
-    },
-    {
-      containerID: 1,
-      containerName: CONTAINER.header,
-      xPosition: 12,
-      yPosition: 0,
-      width: HUD_WIDTH - 24,
-      height: HEADER_HEIGHT,
-      paddingLength: 4,
-    },
-    {
-      containerID: 2,
-      containerName: CONTAINER.body,
-      xPosition: 0,
-      yPosition: BODY_Y,
-      width: HUD_WIDTH,
-      height: BODY_HEIGHT,
-      paddingLength: 15,
-      borderWidth: 1,
-      borderColor: 13,
-      borderRadius: HUD_BORDER_RADIUS,
-      isEventCapture: 0,
-    },
-  ],
+  key: 'phase.empty.v6',
+  textDescriptors: [shield(0), textBody(), header(2)],
+};
+
+export const TEXT_LAYOUT: HudLayoutDescriptor = {
+  key: 'phase.text.v1',
+  textDescriptors: [shield(0), textBody(), header(2)],
+  menu: PHASE_MENU,
 };
 
 export const CHART_LAYOUT: HudLayoutDescriptor = {
-  key: 'phase.root.v4',
+  key: 'phase.root.v5',
   textDescriptors: [
-    {
-      containerID: 0,
-      containerName: CONTAINER.shield,
-      xPosition: 0,
-      yPosition: 0,
-      width: HUD_WIDTH,
-      height: HUD_HEIGHT,
-      borderWidth: 0,
-      paddingLength: 0,
-      isEventCapture: 1,
-    },
-    {
-      containerID: 1,
-      containerName: CONTAINER.header,
-      xPosition: 12,
-      yPosition: 0,
-      width: HUD_WIDTH - 24,
-      height: HEADER_HEIGHT,
-      paddingLength: 4,
-    },
+    shield(0),
     {
       containerID: 2,
       containerName: CONTAINER.frame,
@@ -114,15 +138,7 @@ export const CHART_LAYOUT: HudLayoutDescriptor = {
       borderColor: 13,
       borderRadius: HUD_BORDER_RADIUS,
       paddingLength: 0,
-    },
-    {
-      containerID: 3,
-      containerName: CONTAINER.emptyBody,
-      xPosition: 22,
-      yPosition: 64,
-      width: HUD_WIDTH - 44,
-      height: 172,
-      paddingLength: 6,
+      zOrderIndex: 1,
     },
     {
       containerID: 4,
@@ -132,6 +148,7 @@ export const CHART_LAYOUT: HudLayoutDescriptor = {
       width: ROW_WIDTH,
       height: ROW_HEIGHT,
       paddingLength: ROW_PADDING,
+      zOrderIndex: 2,
     },
     {
       containerID: 5,
@@ -141,6 +158,7 @@ export const CHART_LAYOUT: HudLayoutDescriptor = {
       width: ROW_WIDTH,
       height: ROW_HEIGHT,
       paddingLength: ROW_PADDING,
+      zOrderIndex: 3,
     },
     {
       containerID: 6,
@@ -150,7 +168,9 @@ export const CHART_LAYOUT: HudLayoutDescriptor = {
       width: ROW_WIDTH,
       height: ROW_HEIGHT,
       paddingLength: ROW_PADDING,
+      zOrderIndex: 4,
     },
+    header(5),
   ],
   imageDescriptors: [
     {
@@ -160,6 +180,7 @@ export const CHART_LAYOUT: HudLayoutDescriptor = {
       yPosition: PHYSICAL_ROW_Y + CHART_Y_OFFSET,
       width: CHART_WIDTH,
       height: CHART_HEIGHT,
+      zOrderIndex: 6,
     },
     {
       containerID: 21,
@@ -168,6 +189,7 @@ export const CHART_LAYOUT: HudLayoutDescriptor = {
       yPosition: EMOTIONAL_ROW_Y + CHART_Y_OFFSET,
       width: CHART_WIDTH,
       height: CHART_HEIGHT,
+      zOrderIndex: 7,
     },
     {
       containerID: 22,
@@ -176,8 +198,10 @@ export const CHART_LAYOUT: HudLayoutDescriptor = {
       yPosition: INTELLECTUAL_ROW_Y + CHART_Y_OFFSET,
       width: CHART_WIDTH,
       height: CHART_HEIGHT,
+      zOrderIndex: 8,
     },
   ],
+  menu: PHASE_MENU,
 };
 
 export const HEADER_INNER_PX = HUD_WIDTH - 24 - 8;          // padding*2
