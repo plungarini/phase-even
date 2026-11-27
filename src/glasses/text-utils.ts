@@ -23,3 +23,19 @@ export function alignRow(left: string, right: string, innerWidthPx: number): str
   if (available <= 0) return `${left} ${right}`;
   return `${left}${spacesForPx(available)}${right}`;
 }
+
+/**
+ * Lay out table cells at fixed pixel columns. The first cell is left-aligned in
+ * `firstColPx`; the rest are centred in `colPx`. Tracks the real rendered width so
+ * rounding to whole spaces does not drift across columns.
+ */
+export function cellsRow(cells: string[], firstColPx: number, colPx: number): string {
+  let out = '';
+  cells.forEach((cell, i) => {
+    const width = getTextWidth(cell);
+    const target = i === 0 ? 0 : firstColPx + (i - 1) * colPx + Math.max(0, (colPx - width) / 2);
+    out += spacesForPx(target - getTextWidth(out));
+    out += cell;
+  });
+  return out;
+}

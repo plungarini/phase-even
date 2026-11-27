@@ -20,7 +20,6 @@ async function boot(): Promise<void> {
   }
 
   await initBridgeStorage(bridge);
-
   const session = new HudSession(bridge);
   initEventDispatcher(bridge);
 
@@ -52,7 +51,7 @@ async function boot(): Promise<void> {
   };
 
   store.subscribe(render);
-  startTick(render);
+  startTick();
   console.log('[GlassesMain] triggering initial render');
   render();
 }

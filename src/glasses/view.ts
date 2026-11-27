@@ -1,4 +1,4 @@
-// view.ts — Format PhaseState into HUD text and image containers.
+// view.ts - Format PhaseState into HUD text and image containers.
 
 import type { CycleSnapshot } from '../biorhythm';
 import { renderCycleChartPng } from './chart-image';
@@ -11,12 +11,18 @@ import {
   EMPTY_LAYOUT,
   HEADER_INNER_PX,
   ROW_INNER_PX,
+  TEXT_LAYOUT,
 } from './layout';
+import { criticalBody, weekBody } from './pages';
 import type { PhaseState } from './store';
 import { alignRow, centerLine } from './text-utils';
 import type { HudRenderState } from './types';
 
 const SHORT_MONTH = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+/** Rows for cycles in their negative phase are dimmed, matching the chart tone. */
+const ROW_BRIGHT = 4;
+const ROW_DIM = 3;
 
 function formatClockTime(d: Date): string {
   return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
@@ -53,9 +59,14 @@ function rowText(label: string, cycle: CycleSnapshot): string {
   ].join('\n');
 }
 
+function rowColor(cycle: CycleSnapshot): number {
+  return cycle.value < -0.02 ? ROW_DIM : ROW_BRIGHT;
+}
+
 export async function renderHudState(state: PhaseState): Promise<HudRenderState> {
   const clock = formatClockTime(new Date());
-  const header = alignRow(`${clock}   •   ${formatHeaderDate(state.today)}`, 'phase', HEADER_INNER_PX);
+  const headerWith = (right: string) =>
+    alignRow(`${clock}   •   ${formatHeaderDate(state.today)}`, right, HEADER_INNER_PX);
 
   if (!state.birthDate || state.cycles.length !== 3) {
     const body = [
@@ -70,13 +81,25 @@ export async function renderHudState(state: PhaseState): Promise<HudRenderState>
       layout: EMPTY_LAYOUT,
       textContents: {
         [CONTAINER.shield]: ' ',
-        [CONTAINER.header]: header,
+        [CONTAINER.header]: headerWith('phase'),
         [CONTAINER.body]: body,
       },
     };
   }
 
-  const [phys, emo, intel] = state.cycles;
+  if (state.page === 'week' || state.page === 'critical') {
+    const isWeek = state.page === 'week';
+    return {
+      layout: TEXT_LAYOUT,
+      textContents: {
+        [CONTAINER.shield]: ' ',
+        [CONTAINER.header]: headerWith(isWeek ? 'week ahead' : 'critical days'),
+        [CONTAINER.body]: isWeek ? weekBody(state.cycles, state.today) : criticalBody(state.cycles, state.today),
+      },
+    };
+  }
+
+  const [phys, emo, intel] = state.cycles as [CycleSnapshot, CycleSnapshot, CycleSnapshot];
   const charts = await Promise.all([
     renderCycleChartPng(phys, CHART_WIDTH, CHART_HEIGHT),
     renderCycleChartPng(emo, CHART_WIDTH, CHART_HEIGHT),
@@ -87,12 +110,16 @@ export async function renderHudState(state: PhaseState): Promise<HudRenderState>
     layout: CHART_LAYOUT,
     textContents: {
       [CONTAINER.shield]: ' ',
-      [CONTAINER.header]: header,
+      [CONTAINER.header]: headerWith('phase'),
       [CONTAINER.frame]: ' ',
-      [CONTAINER.emptyBody]: ' ',
       [CONTAINER.physicalRow]: rowText('Physical', phys),
       [CONTAINER.emotionalRow]: rowText('Emotional', emo),
       [CONTAINER.intellectualRow]: rowText('Intellect', intel),
+    },
+    textColors: {
+      [CONTAINER.physicalRow]: rowColor(phys),
+      [CONTAINER.emotionalRow]: rowColor(emo),
+      [CONTAINER.intellectualRow]: rowColor(intel),
     },
     imageContents: {
       [CONTAINER.physicalChart]: charts[0],
