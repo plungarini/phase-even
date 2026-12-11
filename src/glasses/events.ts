@@ -21,10 +21,6 @@ export function initEventDispatcher(bridge: EvenAppBridge): void {
     // are not mistaken for a tap below.
     const menuItemID = event.menuItemClickEvent?.itemID;
     if (menuItemID !== undefined) {
-      if (menuItemID === MENU.close) {
-        bridge.shutDownPageContainer(1).catch((err) => console.error('[GlassesEvents] shutdown failed', err));
-        return;
-      }
       const page = MENU_TO_PAGE[menuItemID];
       if (page) store.setPage(page);
       return;

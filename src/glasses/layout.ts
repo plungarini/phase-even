@@ -36,7 +36,6 @@ export const MENU = {
   today: 1,
   week: 2,
   critical: 3,
-  close: 4,
 } as const;
 
 // Verbs/short labels only: menu items are fire-and-forget and cannot show state.
@@ -45,8 +44,6 @@ const PHASE_MENU = new MenuContainerProperty({
     new MenuItemProperty({ itemName: 'Today', itemID: MENU.today }),
     new MenuItemProperty({ itemName: 'Week ahead', itemID: MENU.week }),
     new MenuItemProperty({ itemName: 'Critical days', itemID: MENU.critical }),
-    // The OS does not add a close row on device, so the app provides one.
-    new MenuItemProperty({ itemName: 'Close', itemID: MENU.close }),
   ],
 });
 
