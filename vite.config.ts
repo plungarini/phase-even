@@ -1,9 +1,19 @@
+import { rmSync } from 'node:fs';
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
 
+/** The screenshots in public/ are for the repo and the listing, not for the package. */
+const dropScreenshots = () => ({
+  name: 'drop-screenshots',
+  apply: 'build' as const,
+  closeBundle() {
+    rmSync('dist/screenshots', { recursive: true, force: true });
+  },
+});
+
 export default defineConfig({
-  plugins: [react(), tailwindcss()],
+  plugins: [react(), tailwindcss(), dropScreenshots()],
   base: './',
   server: {
     host: true,
