@@ -13,3 +13,5 @@ dist/
 Thumbs.db
 # Logs
 *.log
+.docs/
+.claude/
