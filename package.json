@@ -12,7 +12,7 @@
 	},
 	"devDependencies": {
 		"@evenrealities/even_hub_sdk": "0.0.16",
-		"@evenrealities/evenhub-cli": "0.2.0",
+		"@evenrealities/evenhub-cli": "0.3.1",
 		"@evenrealities/evenhub-simulator": "0.9.5",
 		"@tailwindcss/vite": "^4.2.2",
 		"@types/node": "^25.5.0",
