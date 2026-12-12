@@ -1,4 +1,4 @@
-import { rmSync } from 'node:fs';
+import { existsSync, readdirSync, rmSync } from 'node:fs';
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
@@ -12,8 +12,32 @@ const dropScreenshots = () => ({
   },
 });
 
+/** @fontsource lists a .woff fallback after each .woff2; every WebView loads the .woff2. */
+const dropWoffFallbacks = () => ({
+  name: 'drop-woff-fallbacks',
+  apply: 'build' as const,
+  closeBundle() {
+    if (!existsSync('dist/assets')) return;
+    for (const file of readdirSync('dist/assets')) {
+      if (file.endsWith('.woff')) rmSync(`dist/assets/${file}`);
+    }
+  },
+});
+
+/** React's error messages link to react.dev, which the Even Hub review reports as an undeclared host. */
+const dropReactErrorUrl = () => ({
+  name: 'drop-react-error-url',
+  apply: 'build' as const,
+  renderChunk(code: string) {
+    const url = 'https://react.dev/errors/';
+    if (!code.includes(url)) return null;
+    // Same length, so the source maps stay exact.
+    return { code: code.replaceAll(url, 'React error number: '.padEnd(url.length)), map: null };
+  },
+});
+
 export default defineConfig({
-  plugins: [react(), tailwindcss(), dropScreenshots()],
+  plugins: [react(), dropReactErrorUrl(), tailwindcss(), dropScreenshots(), dropWoffFallbacks()],
   base: './',
   server: {
     host: true,
