@@ -1,4 +1,4 @@
-import { rmSync } from 'node:fs';
+import { existsSync, readdirSync, rmSync } from 'node:fs';
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
@@ -12,8 +12,20 @@ const dropScreenshots = () => ({
   },
 });
 
+/** @fontsource lists a .woff fallback after each .woff2; every WebView loads the .woff2. */
+const dropWoffFallbacks = () => ({
+  name: 'drop-woff-fallbacks',
+  apply: 'build' as const,
+  closeBundle() {
+    if (!existsSync('dist/assets')) return;
+    for (const file of readdirSync('dist/assets')) {
+      if (file.endsWith('.woff')) rmSync(`dist/assets/${file}`);
+    }
+  },
+});
+
 export default defineConfig({
-  plugins: [react(), tailwindcss(), dropScreenshots()],
+  plugins: [react(), tailwindcss(), dropScreenshots(), dropWoffFallbacks()],
   base: './',
   server: {
     host: true,
